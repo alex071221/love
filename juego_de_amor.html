@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>👑 PARA MI BB👑</title>
+    <style>
+        :root {
+            --ground-height-percent: 30%;
+            --grass-height-px: 20px;
+            --player-height: 50px;
+            --player-offset-from-bottom: 20px;
+            
+            --neon-primary: #F062FF;
+            --neon-shadow: #8E24AA;
+            --night-color: #1a0033; /* Un morado muy oscuro para siluetas nocturnas */
+        }
+
+        body {
+            font-family: 'Consolas', monospace;
+            background-color: #0d0d0d; 
+            color: var(--neon-primary);
+            text-align: center;
+            padding: 0;
+            margin: 0;
+            touch-action: manipulation;
+            user-select: none; 
+        }
+
+        .container {
+            background-color: #333;
+            max-width: 900px;
+            height: 100vh;
+            margin: 0 auto;
+            border: 3px solid var(--neon-primary);
+            box-shadow: 0 0 10px var(--neon-primary);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        h1 {
+            color: #ff80ab;
+            font-size: 1.5em;
+            padding: 10px 0;
+            margin: 0;
+            text-shadow: 0 0 5px var(--neon-primary);
+        }
+
+        #background-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 10;
+            opacity: 0.5; 
+            filter: none; 
+        }
+        
+        #game-area {
+            width: 100%;
+            height: 60vh;
+            position: relative;
+            overflow: hidden; 
+            border: 4px solid var(--neon-primary);
+            box-sizing: border-box;
+            background-color: transparent !important;
+            image-rendering: pixelated;
+        }
+        
+        .stars, .meteor { position: absolute; z-index: 20; } 
+        #map-wrapper { z-index: 30; } 
+        #player-view { z-index: 100; } 
+
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, white 1px, transparent 1px),
+                                 radial-gradient(circle, white 1px, transparent 1px),
+                                 radial-gradient(circle, #fff 0.5px, transparent 0.5px);
+            background-size: 150px 150px, 100px 100px, 50px 50px;
+            opacity: 0.8;
+        }
+        .meteor {
+            position: absolute;
+            top: 10%;
+            left: 150%;
+            width: 2px;
+            height: 2px;
+            background: white;
+            box-shadow: 0 0 10px white;
+            animation: meteor-fall 8s linear infinite;
+        }
+        @keyframes meteor-fall {
+            0% { transform: translate(-100vw, -100vh) rotate(45deg); opacity: 0; }
+            1% { opacity: 1; }
+            10% { transform: translate(-50vw, -50vh) rotate(45deg); opacity: 1; }
+            12% { opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        /* Se eliminó todo el CSS de clouds-container y trees-container */
+        /* --- Nubes y Árboles Eliminados --- */
+
+        #map-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 550%; 
+            height: 100%;
+            transition: none;
+        }
+
+        .ground {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%; 
+            height: var(--ground-height-percent); 
+            
+            background-color: #A0522D; 
+            
+            border-top: var(--grass-height-px) solid #7CFC00; 
+            box-sizing: border-box; 
+        }
+        
+        #player-view {
+            width: var(--player-height);
+            height: var(--player-height);
+            position: absolute;
+            bottom: calc(var(--ground-height-percent) - var(--grass-height-px) + var(--player-offset-from-bottom));
+            left: 50px; 
+            z-index: 100;
+        }
+
+        #player-view img {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        
+        .walking img {
+            animation: walk-bounce 0.3s infinite alternate;
+        }
+        @keyframes walk-bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-7px); }
+        }
+        
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            perspective: 1000px;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .checkpoint {
+            position: absolute;
+            bottom: calc(var(--ground-height-percent) - var(--grass-height-px) + 5px); 
+            font-size: 40px;
+            z-index: 50;
+            text-shadow: 0 0 5px var(--neon-primary);
+            transition: opacity 0.5s;
+        }
+        
+        .checkpoint.hojas { left: 300px; } 
+        .checkpoint.piedra { left: 700px; } 
+        .checkpoint.corona { left: 1400px; } 
+
+        .info-panel {
+            background-color: #222;
+            padding: 10px;
+            margin: 5px;
+            border-radius: 5px;
+            border: 1px dashed var(--neon-primary);
+            flex-grow: 1;
+        }
+        .hidden { opacity: 0 !important; }
+
+        .action-button {
+            background-color: var(--neon-shadow) !important;
+            color: white !important;
+            box-shadow: 0 3px var(--neon-shadow) !important;
+            border: 1px solid var(--neon-primary) !important;
+            text-shadow: 0 0 5px var(--neon-primary);
+            padding: 10px 20px !important;
+            border-radius: 30px !important; 
+            font-size: 1em !important;
+            margin: 5px;
+            cursor: pointer;
+            transition: all 0.1s;
+            user-select: none; 
+        }
+        .action-button:active { 
+            transform: translateY(2px) !important; 
+            box-shadow: 0 1px var(--neon-shadow) !important;
+        }
+        .action-button:disabled { 
+            background-color: #6a1b9a !important; 
+            color: #aaa !important; 
+            text-shadow: none;
+            border: 1px solid #6a1b9a !important;
+        }
+
+        .mobile-controls {
+            display: flex;
+            justify-content: space-between; 
+            align-items: center;
+            padding: 10px 20px;
+            background-color: #1a1a1a;
+            border-top: 1px solid var(--neon-primary);
+        }
+
+        .dir-buttons {
+            display: flex; 
+            gap: 10px;
+        }
+        
+        .dir-buttons button {
+            background-color: #4a148c; 
+            color: white;
+            border: 2px solid var(--neon-primary);
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            font-size: 1.5em;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-shadow);
+            transition: all 0.1s;
+            line-height: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .dir-buttons button:active {
+            transform: scale(0.95);
+        }
+
+        #interact-button {
+            flex-grow: 0; 
+            min-width: 150px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.9);
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal.show {
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background-color: #333;
+            padding: 30px;
+            border: 3px solid var(--neon-primary);
+            border-radius: 15px;
+            width: 80%;
+            max-width: 500px;
+            color: var(--neon-primary);
+            text-align: center;
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.5s ease-out;
+            box-shadow: 0 0 30px var(--neon-primary);
+            pointer-events: all; 
+        }
+
+        .modal.show .modal-content {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .crown-icon {
+            width: 60px;
+            height: 60px;
+            margin-bottom: 20px;
+            animation: pulse-crown 1.5s infinite alternate;
+            filter: drop-shadow(0 0 8px var(--neon-primary));
+        }
+        @keyframes pulse-crown {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+        
+        #final-message-text {
+            background-color: #444;
+            padding: 20px;
+            border: 1px dashed var(--neon-primary);
+            text-align: center; 
+            white-space: pre-wrap;
+            border-radius: 5px;
+            margin-top: 20px;
+            color: white;
+            text-shadow: 0 0 3px var(--neon-primary);
+        }
+
+        #restart-container {
+            margin-top: 20px;
+        }
+        
+        .modal .action-button {
+            background-color: #4a148c !important;
+            border: 1px solid var(--neon-primary) !important;
+            margin: 5px 10px;
+        }
+        
+        #restart-button.hidden-restart {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>👑VAMOS UNA VIDA JUNTOS🌹</h1>
+
+    <div id="game-area">
+        <video id="background-video" autoplay loop muted playsinline>
+            <source src="video/videoplayback.mp4" type="video/mp4">
+            Tu navegador no soporta el fondo de video.
+        </video>
+        
+        <div class="stars"></div>
+        <div class="meteor"></div>
+        
+        <div id="map-wrapper">
+            <div class="ground"></div>
+            
+            <div id="hojas" class="checkpoint hojas">🍂</div>
+            <div id="piedra" class="checkpoint piedra">🗿</div>
+            <div id="corona" class="checkpoint corona" style="opacity:0;">
+                <img src="img/corona.png" alt="Corona" style="width:150px; height:150px;">
+            </div>
+        </div>
+        
+        <div id="player-view">
+            <img id="player-img" src="img/pipo.png" alt="Personaje"> 
+        </div>
+    </div>
+    
+    <div class="info-panel">
+        <div id="story-area">
+            <p id="main-story-text" class="question-text">
+                ¡Usa **[➡️]** para iniciar tu recorrido! Debes visitar las dos pistas (🍂 y 🗿) para poder ver la Corona.
+            </p>
+            <div id="question-options" class="options-panel hidden" style="display: none;">
+                </div>
+        </div>
+    </div>
+
+    <div class="mobile-controls">
+        <div class="dir-buttons">
+            <button id="btn-left" onmousedown="startMove('left')" ontouchstart="startMove('left')" 
+                    onmouseup="stopMove()" ontouchend="stopMove()">
+                ⬅️
+            </button>
+            <button id="btn-right" onmousedown="startMove('right')" ontouchstart="startMove('right')" 
+                    onmouseup="stopMove()" ontouchend="stopMove()">
+                ➡️
+            </button>
+        </div>
+        
+        <button id="interact-button" class="action-button" disabled onclick="handleInteraction()">
+            💜 INTERACTUAR 💜
+        </button>
+    </div>
+</div>
+
+<div id="cardModal" class="modal">
+    <div class="modal-content">
+        <img src="img/corona.png" alt="Corona" class="crown-icon">
+        <h2 style="color:var(--neon-primary); text-shadow: 0 0 5px var(--neon-primary);">¡Has Ganado la Corona del Amor!</h2>
+        
+        <div id="final-message-text">
+            </div>
+
+        <div id="restart-container">
+            <button id="restart-button" class="action-button hidden-restart" onclick="promptRestart()">
+                VOLVER PARA VER OTROS MENSAJES
+            </button>
+        </div>
+        
+    </div>
+</div>
+
+<script>
+    let gameState = 'start'; 
+    let mapX = 0;
+    const speed = 4;
+    const mapWrapper = document.getElementById('map-wrapper');
+    const playerView = document.getElementById('player-view');
+    const interactButton = document.getElementById('interact-button');
+    const mainStoryText = document.getElementById('main-story-text');
+    const questionOptions = document.getElementById('question-options');
+    const cardModal = document.getElementById('cardModal');
+    const gameArea = document.getElementById('game-area');
+    const playerViewLeft = 50; 
+
+    let storyChoice = null; 
+    let decisionHojas = false; 
+    let decisionPiedra = false; 
+    let currentPath = null;
+    let direction = null;
+    let animationFrameId = null;
+    
+    let chosenOptions = { hojas: [], piedra: [] };
+    const allPossibleOptionsCount = 6;
+    let seenMessagesCount = 0;
+
+    const checkpoints = { hojas: 300, piedra: 700, corona: 1400 };
+    const interactionZoneWidth = 100;
+
+    const questions = {
+        hojas: {
+            key: 'hojas',
+            title: "🍂 Sendero de las Hojas:",
+            text: "¿Qué valor aprecias más en el amor?",
+            options: [ { label: "Serenidad y Apoyo", value: "apoyo" }, { label: "Confianza", value: "confianza" }, { label: "Aventura", value: "aventura" } ]
+        },
+        piedra: {
+            key: 'piedra',
+            title: "🗿 Camino de Piedra:",
+            id: "piedra",
+            text: "¿Qué cualidad es más esencial para un futuro juntos?",
+            options: [ { label: "Honestidad", value: "honesty" }, { label: "Humor", value: "humor" }, { label: "Paciencia", value: "patience" } ]
+        }
+    };
+    
+    const finalMessages = {
+        apoyo: `[ MENSAJE DEL REY/REINA ]\n\nAl elegir el **Apoyo**, has demostrado que la paz y el refugio son tu mayor deseo. Has superado el viaje. Esta corona simboliza que mi amor es tu mayor recompensa, un lugar seguro donde siempre reinarás.`,
+        honestidad: `[ MENSAJE DEL REY/REINA ]\n\nTu **Honestidad** es la joya más brillante. Has demostrado que la verdad es el pilar de tu castillo. Esta corona certifica que nuestra vida será transparente y fuerte, sin sombras. Eres mi verdad.`,
+        confianza: `[ MENSAJE DEL REY/REINA ]\n\nLa **Confianza** es la raíz de todo. ¡Tu corazón es mi tesoro!`,
+        aventura: `[ MENSAJE DEL REY/REINA ]\n\n¡La **Aventura** nos espera! Nuestro viaje apenas comienza!`,
+        humor: `[ MENSAJE DEL REY/REINA ]\n\nEl **Humor** es la chispa de la vida. ¡Garantizas un futuro lleno de risas!`,
+        paciencia: `[ MENSAJE DEL REY/REINA ]\n\nLa **Paciencia** es la sabiduría de los reyes. ¡Nuestro amor florecerá con el tiempo y cuidado!`,
+    };
+
+    function updateGame() {
+        if (direction && (gameState === 'start' || gameState === 'flower_approach')) {
+            
+            const mapScrollEnd = checkpoints.corona - playerViewLeft; 
+            const maxScroll = mapScrollEnd; 
+            
+            let newMapX = mapX;
+
+            if (direction === 'right') {
+                newMapX = Math.min(maxScroll, mapX + speed);
+                playerView.style.transform = 'scaleX(1)';
+            } else if (direction === 'left') {
+                newMapX = Math.max(0, mapX - speed);
+                playerView.style.transform = 'scaleX(-1)';
+            }
+            
+            mapX = newMapX;
+            mapWrapper.style.transform = `translateX(${-mapX}px)`;
+            checkInteraction();
+        }
+        animationFrameId = requestAnimationFrame(updateGame);
+    }
+
+    function startMove(dir) {
+        if (gameState !== 'start' && gameState !== 'flower_approach') return;
+        
+        direction = dir;
+        playerView.classList.add('walking');
+
+        if (!animationFrameId) {
+            animationFrameId = requestAnimationFrame(updateGame);
+        }
+    }
+
+    function stopMove() {
+        direction = null;
+        playerView.classList.remove('walking');
+    }
+
+    function setInteractButton(isEnabled, text = '💜 INTERACTUAR 💜') {
+        interactButton.disabled = !isEnabled;
+        interactButton.innerHTML = text;
+    }
+
+    function checkInteraction() {
+        if (gameState === 'end' || gameState === 'question' || gameState === 'finished' || gameState === 'card_found') return;
+
+        let playerMapPosition = mapX + playerViewLeft; 
+        let nearCheckpoint = false;
+        const allDecisionsMade = decisionHojas && decisionPiedra;
+
+        const checkProximity = (cpKey) => {
+            const cpPos = checkpoints[cpKey];
+            const distance = Math.abs(playerMapPosition - cpPos);
+            
+            if (cpKey !== 'corona' && ((cpKey === 'hojas' && decisionHojas) || (cpKey === 'piedra' && decisionPiedra))) {
+                return false; 
+            }
+            
+            const hasRemainingOptions = questions[cpKey] && questions[cpKey].options.some(opt => !chosenOptions[cpKey].includes(opt.value));
+            
+            if (cpKey !== 'corona' && !hasRemainingOptions) {
+                return false;
+            }
+
+            if (distance < 50) {
+                currentPath = cpKey;
+                mainStoryText.innerHTML = `¡Estás en la ${cpKey === 'corona' ? 'corona' : 'pista'}! Presiona **INTERACTUAR**.`;
+                setInteractButton(true, `💜 INTERACTUAR 💜 (${cpKey === 'corona' ? 'Corona' : 'Pista'})`);
+                nearCheckpoint = true;
+                return true;
+            } else if (distance < interactionZoneWidth * 2) {
+                if (distance > 50 && (currentPath === cpKey || currentPath === null)) {
+                    mainStoryText.innerHTML = `¡Avanza un poco más, ya casi llegas a lo que necesitas!`;
+                }
+            }
+            return false;
+        };
+
+        if (!allDecisionsMade) {
+            if (!decisionHojas && checkProximity('hojas')) return;
+            if (!decisionPiedra && checkProximity('piedra')) return;
+        }
+        
+        if (allDecisionsMade) {
+            document.getElementById('corona').style.opacity = '1';
+            
+            if (checkProximity('corona')) {
+                gameState = 'flower_approach';
+                nearCheckpoint = true;
+                return;
+            }
+        } 
+        
+        if (!allDecisionsMade && playerMapPosition > checkpoints.piedra + 50) {
+             mainStoryText.innerHTML = `**Pista:** El camino a la Corona (👑) está cerrado. Debes tomar una decisión en las **dos pistas** (🍂 y 🗿) primero.`;
+             setInteractButton(false);
+             nearCheckpoint = true; 
+        }
+
+        if (!nearCheckpoint && gameState !== 'question') {
+            setInteractButton(false);
+            if(allDecisionsMade) {
+                 mainStoryText.innerHTML = '¡Decisiones tomadas! Ve a la derecha (➡️) para obtener la corona. (Ya es visible)';
+                 currentPath = 'done';
+            } else {
+                let missing = [];
+                if (!decisionHojas) missing.push('🍂');
+                if (!decisionPiedra) missing.push('🗿');
+
+                const hojasAvailable = questions.hojas.options.some(opt => !chosenOptions.hojas.includes(opt.value));
+                const piedraAvailable = questions.piedra.options.some(opt => !chosenOptions.piedra.includes(opt.value));
+                
+                let hint = '';
+
+                if (seenMessagesCount === allPossibleOptionsCount) {
+                     hint = '¡Ya viste todos los mensajes posibles! La aventura ha terminado.';
+                     gameState = 'finished';
+                     setInteractButton(true, 'AVENTURA FINALIZADA');
+                     interactButton.disabled = true;
+                } else if (!hojasAvailable && !piedraAvailable) {
+                    hint = "Debes avanzar a la Corona para volver y ver las opciones que te faltan.";
+                } else {
+                     hint = `Sigue tu camino. Te falta ${missing.join(' y ')}.`;
+                }
+                
+                mainStoryText.innerHTML = hint;
+                currentPath = null;
+            }
+        }
+    }
+
+    function showQuestion() {
+        gameState = 'question';
+        stopMove();
+        gameArea.classList.add('shake');
+        
+        setTimeout(() => { 
+            gameArea.classList.remove('shake');
+            mainStoryText.classList.add('hidden');
+
+            setTimeout(() => {
+                const data = questions[currentPath];
+                mainStoryText.innerHTML = `<span style="color:#ff80ab; font-size:1.1em;">${data.title}</span><br><span class="question-text">${data.text}</span>`;
+                mainStoryText.classList.remove('hidden');
+                
+                let optionsHtml = '';
+                data.options.forEach(opt => {
+                    const isDisabled = chosenOptions[data.key].includes(opt.value);
+                    optionsHtml += `<button class="action-button" onclick="selectChoice('${opt.value}', '${data.key}')" ${isDisabled ? 'disabled' : ''}>${opt.label}${isDisabled ? ' (VISTO)' : ''}</button>`;
+                });
+                
+                questionOptions.innerHTML = optionsHtml;
+                questionOptions.classList.remove('hidden');
+                questionOptions.style.display = 'block';
+            }, 500);
+        }, 300);
+    }
+
+    function selectChoice(choice, checkpointKey) {
+        storyChoice = choice;
+
+        if (!chosenOptions[checkpointKey].includes(choice)) {
+            chosenOptions[checkpointKey].push(choice);
+            seenMessagesCount++; 
+        }
+
+        if (checkpointKey === 'hojas') {
+            decisionHojas = true;
+        } else if (checkpointKey === 'piedra') {
+            decisionPiedra = true;
+        }
+        
+        questionOptions.classList.add('hidden');
+        
+        setTimeout(() => {
+            questionOptions.style.display = 'none';
+            mainStoryText.classList.add('hidden');
+        
+            setTimeout(() => {
+                const remainingOptions = questions[checkpointKey].options.filter(opt => !chosenOptions[checkpointKey].includes(opt.value));
+                if (remainingOptions.length === 0) {
+                     document.getElementById(currentPath).style.opacity = '0.3';
+                }
+                
+                currentPath = 'pending'; 
+                
+                let nextMsg = decisionHojas && decisionPiedra ? 
+                    '¡Decisiones completas! Ve a la derecha (➡️) para obtener la corona.' :
+                    `Decisión guardada. Te falta ${!decisionHojas ? '🍂' : ''} ${!decisionPiedra ? '🗿' : ''}.`;
+
+                mainStoryText.innerHTML = nextMsg;
+                mainStoryText.classList.remove('hidden');
+                gameState = 'start'; 
+                setInteractButton(false);
+                checkInteraction(); 
+            }, 500);
+        }, 500);
+    }
+
+    function handleInteraction() {
+        if (currentPath === 'hojas' || currentPath === 'piedra') {
+            showQuestion();
+        } else if (gameState === 'flower_approach') {
+            stopMove();
+            gameArea.classList.add('shake');
+            
+            document.getElementById('corona').style.opacity = '0'; 
+
+            setTimeout(() => {
+                gameArea.classList.remove('shake');
+                cardModal.style.display = 'flex';
+                
+                document.getElementById('final-message-text').style.display = 'block';
+                
+                revealMessage(); 
+                
+                promptRestart(); 
+                
+                setTimeout(() => { cardModal.classList.add('show'); }, 50); 
+                setInteractButton(false, '¡RECOMPENSA!');
+                gameState = 'card_found';
+            }, 300);
+        }
+    }
+    
+    function revealMessage() {
+        const finalKey = storyChoice || 'apoyo';
+        const message = finalMessages[finalKey] || finalMessages['apoyo']; 
+
+        document.getElementById('final-message-text').innerText = message;
+        
+        document.querySelector('.crown-icon').style.animation = 'none';
+        
+        gameState = 'end';
+    }
+    
+    function promptRestart() {
+        const restartContainer = document.getElementById('restart-container');
+        restartContainer.innerHTML = '';
+
+        if (seenMessagesCount === allPossibleOptionsCount) {
+            restartContainer.innerHTML = `
+                <p style="color:var(--neon-primary); margin: 10px 0;">
+                    **¡Ya viste todos los ${allPossibleOptionsCount} mensajes! ¿Quieres repetir la aventura y verlos de nuevo?**
+                </p>
+                <button class="action-button" onclick="restartGame(true, true)">
+                    Sí, reiniciar TODO
+                </button>
+                <button class="action-button" onclick="restartGame(false)">
+                    No, salir
+                </button>
+            `;
+        } else {
+            restartContainer.innerHTML = `
+                <p style="color:var(--neon-primary); margin: 10px 0;">
+                    Te quedan **${allPossibleOptionsCount - seenMessagesCount} mensajes** por descubrir.
+                </p>
+                <button class="action-button" onclick="restartGame(true, false)">
+                    VOLVER A LA AVENTURA
+                </button>
+            `;
+        }
+    }
+
+    function restartGame(shouldRestart, fullReset = false) {
+        cardModal.classList.remove('show');
+        cardModal.style.display = 'none'; 
+        
+        if (shouldRestart) {
+            
+            if (fullReset) {
+                chosenOptions = { hojas: [], piedra: [] };
+                seenMessagesCount = 0;
+            }
+
+            decisionHojas = false;
+            decisionPiedra = false;
+            storyChoice = null;
+            
+            const hojasRemaining = questions.hojas.options.filter(opt => !chosenOptions.hojas.includes(opt.value));
+            const piedraRemaining = questions.piedra.options.filter(opt => !chosenOptions.piedra.includes(opt.value));
+
+            document.getElementById('hojas').style.opacity = hojasRemaining.length > 0 ? '1' : '0.3';
+            document.getElementById('piedra').style.opacity = piedraRemaining.length > 0 ? '1' : '0.3';
+            
+            document.getElementById('corona').style.opacity = '0'; 
+            document.getElementById('corona').style.display = 'block'; 
+
+            gameState = 'start';
+            mainStoryText.innerHTML = fullReset ? 
+                '¡Aventura totalmente reiniciada! ¡Vuelve a descubrir todos los secretos!' :
+                `¡Aventura reiniciada! Te quedan ${allPossibleOptionsCount - seenMessagesCount} mensajes por descubrir.`;
+            setInteractButton(false);
+            
+            mapX = 0;
+            mapWrapper.style.transform = `translateX(${-mapX}px)`;
+
+        } else {
+            gameState = 'finished';
+            mainStoryText.innerHTML = '¡Aventura finalizada! Gracias por jugar.';
+            setInteractButton(true, 'AVENTURA FINALIZADA');
+            interactButton.disabled = true; 
+        }
+        
+        if (gameState !== 'finished') {
+            const restartContainer = document.getElementById('restart-container');
+            restartContainer.innerHTML = '';
+            const restartButton = document.createElement('button');
+            restartButton.id = 'restart-button';
+            restartButton.className = 'action-button';
+            restartButton.onclick = promptRestart;
+            restartButton.innerHTML = (seenMessagesCount < allPossibleOptionsCount) ? 
+                'VOLVER PARA VER OTROS MENSAJES' : 
+                '¡TODOS VISTOS! Reiniciar aventura.';
+            restartContainer.appendChild(restartButton); 
+        }
+        
+        checkInteraction();
+    }
+
+    document.addEventListener('keydown', (event) => {
+        const key = event.key.toLowerCase();
+        if (key === 'a' || key === 'arrowleft') { startMove('left'); }
+        else if (key === 'd' || key === 'arrowright') { startMove('right'); }
+        else if (key === 'z' || key === 'enter') { 
+            if (!interactButton.disabled) {
+                handleInteraction();
+            }
+        }
+    });
+
+    document.addEventListener('keyup', (event) => {
+        const key = event.key.toLowerCase();
+        if ((key === 'a' || key === 'arrowleft' || key === 'd' || key === 'arrowright')) {
+            stopMove();
+        }
+    });
+    
+    const videoElement = document.getElementById('background-video');
+    if (videoElement) {
+        videoElement.play().catch(error => {
+            console.log('Autoplay de video falló, intentando de nuevo en el primer click/touch.', error);
+        });
+    }
+
+    requestAnimationFrame(updateGame);
+</script>
+</body>
+</html>
